@@ -20,8 +20,8 @@ All source files are **Doxygen-ready** and clearly commented so students can fol
 
 ---
 
-## Hardware notes (default mapping)
-
+## UCT STM32F0 Development Board Hardware notes (default mapping)
+Default LCD pin mapping for the UCT STM32F0 Development board. If your wiring differs, update the macros in lcd_ll.h
 | LCD | STM32 Pin | Purpose |
 |:--:|:--:|:--|
 | RS | PC14 | Register Select |
@@ -38,19 +38,12 @@ All source files are **Doxygen-ready** and clearly commented so students can fol
 
 ## Quick start
 
-1️⃣ Add the files:  
-```
-lcd_ll.h  lcd_ll.c
-clock_config.h  clock_config.c
-main.c   main.h
-```
-
-2️⃣ Select your system clock (in `clock_config.h` or `.c`):  
+1. Select your system clock (in `clock_config.h` or `.c`):  
 ```c
 #define SYSCLK_USE_PLL   1   // 1 = 48 MHz via PLL, 0 = 8 MHz HSI
 ```
 
-3️⃣ Build and flash.  
+2. Build and flash.  
 Expected LCD output:  
 - Row 0 → `EEE2046F`  
 - Row 1 → `Hello world!`
@@ -67,9 +60,9 @@ It compiles using the **GNU Arm Embedded Toolchain** (`arm-none-eabi-gcc`).
 
 | Tool | Windows | Linux | macOS |
 |:--|:--|:--|:--|
-| VS Code + STM32CubeIDE Extension | ✅ via VS Code Marketplace | ✅ via Marketplace | ✅ via Marketplace |
+| VS Code + STM32CubeIDE Extension | VS Code Marketplace |  VS Code Marketplace |  VS Code Marketplace |
 | GNU Arm Toolchain | Install from Arm Developer | apt/dnf packages | `brew install arm-none-eabi-gcc` |
-| OpenOCD / ST-Link Utility | Install ST-LINK drivers (STSW-LINK009) | Package manager (`openocd` / `stlink-tools`) | `brew install openocd` |
+| OpenOCD / ST-Link Utility | Install ST-LINK drivers (STSW-LINK009) | Package manager (`openocd` / `stlink-tools`) | `brew install openocd` `brew install stlink` |
 | Git | git-scm.com installer | preinstalled / package manager | `brew install git` |
 
 **Links:**  
