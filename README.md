@@ -20,7 +20,7 @@ All source files are **Doxygen-ready** and clearly commented so students can fol
 ---
 
 ## UCT STM32F0 Development Board Hardware notes (default mapping)
-Default LCD pin mapping for the UCT STM32F0 Development board. If your wiring differs, please update the macros in lcd_ll.h
+Default LCD pin mapping for the UCT STM32F0 Development board. If your wiring differs, please update the macros in `lcd_ll.h`.
 | LCD | STM32 Pin | Purpose |
 |:--:|:--:|:--|
 | RS | PC14 | Register Select |
