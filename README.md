@@ -9,7 +9,7 @@ This repository combines a reusable LL driver with a minimal `main.c` that uses 
 
 ---
 
-## 📦 Contents
+## Contents
 
 - `lcd_ll.h/.c` — 4-bit LCD driver using LL GPIO with precise timing and detailed comments.  
 - `clock_config.h/.c` — Configurable 8 MHz HSI or 48 MHz PLL clock setup plus 1 ms SysTick.  
@@ -20,7 +20,7 @@ All source files are **Doxygen-ready** and clearly commented so students can fol
 
 ---
 
-## 🔌 Hardware notes (default mapping)
+## Hardware notes (default mapping)
 
 | LCD | STM32 Pin | Purpose |
 |:--:|:--:|:--|
@@ -36,7 +36,7 @@ All source files are **Doxygen-ready** and clearly commented so students can fol
 
 ---
 
-## ⚡ Quick start
+## Quick start
 
 1️⃣ Add the files:  
 ```
@@ -57,13 +57,13 @@ Expected LCD output:
 
 ---
 
-## ⚙️ Building and Flashing in VS Code  
+## Building and Flashing in VS Code  
 *(Windows · Linux · macOS)*  
 
 This project targets **VS Code** with the **STM32CubeIDE Extension** and **CMake**.  
 It compiles using the **GNU Arm Embedded Toolchain** (`arm-none-eabi-gcc`).
 
-### 🧰 Prerequisites
+### Prerequisites
 
 | Tool | Windows | Linux | macOS |
 |:--|:--|:--|:--|
@@ -80,7 +80,7 @@ It compiles using the **GNU Arm Embedded Toolchain** (`arm-none-eabi-gcc`).
 
 ---
 
-### 🪜 Steps to Build and Flash
+### Steps to Build and Flash
 
 1. **Clone this repository:**
    ```bash
@@ -127,7 +127,7 @@ It compiles using the **GNU Arm Embedded Toolchain** (`arm-none-eabi-gcc`).
 
 ---
 
-## 🧭 Generating Documentation (Doxygen)
+## Generating Documentation (Doxygen)
 
 A tuned configuration is provided as `Doxyfile`.  
 To generate HTML documentation:
@@ -148,11 +148,11 @@ This includes annotated documentation for:
 
 ---
 
-## 🧠 Troubleshooting (Windows · Linux · macOS)
+## Troubleshooting (Windows · Linux · macOS)
 
 | Symptom | Cause | Fix |
 |:--|:--|:--|
-| Garbage text shown briefly after reset | LCD retained RAM across debug sessions | Our init sequence clears it; brief artefacts may show before `main()` runs |
+| Garbage text shown on the LCD briefly after reset | LCD retained RAM across debug sessions | Our init sequence clears it; brief artefacts may show before `main()` runs |
 | Display is blank | VO contrast not set; RW floating | Adjust VO; tie RW to GND |
 | PA15 won’t toggle | Debug/JTAG on PA15 | Disable the conflicting function or remap D7 in `lcd_ll.h` |
 | **Windows:** ST-LINK not detected | Missing ST-LINK driver | Install STSW-LINK009 and reconnect |
@@ -168,7 +168,7 @@ SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="3748", MODE="0666"
 
 ---
 
-## 🧩 Timing Model Summary
+## Timing Model Summary
 
 The driver uses the **SysTick** free-running downcounter to generate microsecond delays.  
 `SystemCoreClock` determines “cycles per microsecond,” ensuring accurate timing at both 8 MHz and 48 MHz.  
@@ -179,7 +179,7 @@ lcd_ll_timebase_init();   // recalibrate microsecond delays
 
 ---
 
-## 🧮 4-bit Initialisation Handshake
+## 4-bit Initialisation Handshake
 
 At power-up, the LCD expects 8-bit transfers.  
 To switch to 4-bit mode, the MCU sends these **nibbles (D7..D4)** with EN pulses:
@@ -204,14 +204,14 @@ Then issue the standard startup commands:
 
 ---
 
-## 🧾 License
+## License
 
 MIT License — see `LICENSE` file for details.  
 © 2025 Robyn Verrinder — University of Cape Town
 
 ---
 
-## 📎 Repository Metadata
+## Repository Metadata
 
 Created for **UCT EEE2046F / EEE2050F** (Introductory Embedded Systems).  
 Repository: **uctstm32f0template** — Last updated **October 2025**.
