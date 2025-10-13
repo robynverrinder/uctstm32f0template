@@ -52,8 +52,8 @@ main.c   main.h
 
 3️⃣ Build and flash.  
 Expected LCD output:  
-- Row 0 → `EEE2046F!`  
-- Row 1 → `LCD template!`
+- Row 0 → `EEE2046F`  
+- Row 1 → `Hello world!`
 
 ---
 
