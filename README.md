@@ -3,15 +3,14 @@
 Author: Robyn Verrinder  
 
 ---
-
-Modern, compact driver for **HD44780-compatible character LCDs** on the **STM32F051**, using the **STM32 Low-Layer (LL)** APIs.  
+This template has been designed for the University of Cape Town's STM32F0 Development Board and contains a compact driver for **HD44780-compatible character LCDs** on the **STM32F051**, using the **STM32 Low-Layer (LL)** APIs.  
 This repository combines a reusable LL driver with a minimal `main.c` that uses **register-level programming** (`stm32f0xx.h`) in line with the **introductory course on embedded systems** at the University of Cape Town.
 
 ---
 
 ## Contents
 
-- `lcd_ll.h/.c` — 4-bit LCD driver using LL GPIO with precise timing and detailed comments.  
+- `lcd_ll.h/.c` — 4-bit LCD driver using LL GPIO with precise timing (SysTick based).  
 - `clock_config.h/.c` — Configurable 8 MHz HSI or 48 MHz PLL clock setup plus 1 ms SysTick.  
 - `main.c` — Minimal demonstration that selects the clock, initialises the LCD, and prints two lines.  
 - `main.h` — Small top-level header for register-level work.  
@@ -21,7 +20,7 @@ All source files are **Doxygen-ready** and clearly commented so students can fol
 ---
 
 ## UCT STM32F0 Development Board Hardware notes (default mapping)
-Default LCD pin mapping for the UCT STM32F0 Development board. If your wiring differs, update the macros in lcd_ll.h
+Default LCD pin mapping for the UCT STM32F0 Development board. If your wiring differs, please update the macros in lcd_ll.h
 | LCD | STM32 Pin | Purpose |
 |:--:|:--:|:--|
 | RS | PC14 | Register Select |
@@ -57,17 +56,13 @@ This project targets **VS Code** with the **STM32CubeIDE Extension** and **CMake
 It compiles using the **GNU Arm Embedded Toolchain** (`arm-none-eabi-gcc`).
 
 ### Prerequisites
-
 | Tool | Windows | Linux | macOS |
 |:--|:--|:--|:--|
-| VS Code + STM32CubeIDE Extension | VS Code Marketplace |  VS Code Marketplace |  VS Code Marketplace |
-| GNU Arm Toolchain | Install from Arm Developer | apt/dnf packages | `brew install arm-none-eabi-gcc` |
-| OpenOCD / ST-Link Utility | Install ST-LINK drivers (STSW-LINK009) | Package manager (`openocd` / `stlink-tools`) | `brew install openocd` `brew install stlink` |
-| Git | git-scm.com installer | preinstalled / package manager | `brew install git` |
-
-**Links:**  
-- Arm GNU Toolchain: https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads  
-- ST-LINK Drivers (Windows): https://www.st.com/en/development-tools/stsw-link009.html  
+| **VS Code + STM32CubeIDE Extension** | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stmicroelectronics.stm32-ide) | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stmicroelectronics.stm32-ide) | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stmicroelectronics.stm32-ide) |
+| **GNU Arm Toolchain** | [Arm Developer Downloads](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) | Available via `apt` or `dnf` | [`brew install arm-none-eabi-gcc`](https://formulae.brew.sh/formula/arm-none-eabi-gcc) |
+| **OpenOCD / ST-Link Utility** | [STSW-LINK009 (ST-LINK Drivers)](https://www.st.com/en/development-tools/stsw-link009.html) / [STSW-LINK007 (ST-LINK Utility GUI)](https://www.st.com/en/development-tools/stsw-link007.html) | Install via `apt install openocd` or `dnf install openocd` / [`stlink-tools`](https://github.com/stlink-org/stlink) | [`brew install openocd`](https://formulae.brew.sh/formula/open-ocd) / [`brew install stlink`](https://formulae.brew.sh/formula/stlink) |
+| **Git** | [git-scm.com](https://git-scm.com/download/win) | Usually preinstalled or via `apt install git` | [`brew install git`](https://formulae.brew.sh/formula/git) |
+| **Doxygen** | [Doxygen Downloads](https://www.doxygen.nl/download.html) | Install via `apt install doxygen` or `dnf install doxygen` | [`brew install doxygen`](https://formulae.brew.sh/formula/doxygen) |
 
 > On Linux, ensure your user has access to the ST-LINK USB device (udev rules). See Troubleshooting below.
 
