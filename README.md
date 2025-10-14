@@ -37,7 +37,7 @@ Default LCD pin mapping for the UCT STM32F0 Development board. If your wiring di
 
 ## Quick start
 
-1. Select your system clock (in `clock_config.h` or `.c`):  
+1. Select your system clock (in `clock_config.h` or `clock_config.c`):  
 ```c
 #define SYSCLK_USE_PLL   1   // 1 = 48 MHz via PLL, 0 = 8 MHz HSI
 ```
@@ -68,7 +68,7 @@ It compiles using the **GNU Arm Embedded Toolchain** (`arm-none-eabi-gcc`).
 
 ---
 
-### Steps to Build and Flash
+### To use this repo
 
 1. **Clone this repository:**
    ```bash
@@ -78,40 +78,6 @@ It compiles using the **GNU Arm Embedded Toolchain** (`arm-none-eabi-gcc`).
 
 2. **Open in VS Code:**  
    *File → Open Folder* → select `uctstm32f0template`.
-
-3. **Configure the project:**  
-   The STM32Cube extension will detect `CMakeLists.txt`.  
-   Select your toolchain preset:
-   ```
-   gcc-arm-none-eabi.cmake
-   ```
-
-4. **Build the firmware:**
-   - From VS Code:
-     ```
-     Ctrl + Shift + P → CMake: Build
-     ```
-   - Or from terminal:
-     ```bash
-     cmake -B build -G "Unix Makefiles"
-     cmake --build build
-     ```
-
-   Output files (in `/build`):
-   ```
-   uctstm32f0template.elf
-   uctstm32f0template.hex
-   ```
-
-5. **Flash the board:**
-   - Via VS Code:
-     ```
-     Ctrl + Shift + P → STM32: Flash and Run
-     ```
-   - Or manually with ST-LINK CLI:
-     ```bash
-     st-flash write build/uctstm32f0template.hex 0x8000000
-     ```
 
 ---
 
