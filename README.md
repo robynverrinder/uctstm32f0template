@@ -148,12 +148,6 @@ This includes annotated documentation for:
 | Garbage text shown on the LCD briefly after reset | LCD retained RAM across debug sessions | Our init sequence clears it; brief artefacts may show before `main()` runs |
 | Display is blank | VO contrast not set; RW floating | Adjust VO; tie RW to GND |
 
-Minimal udev rule example (Linux):
-```udev
-# ST-LINK/V2 and clones
-SUBSYSTEM=="usb", ATTR{idVendor}=="0483", ATTR{idProduct}=="3748", MODE="0666"
-```
-
 ---
 
 ## Timing Model Summary
@@ -172,7 +166,7 @@ lcd_ll_timebase_init();   // recalibrate microsecond delays
 At power-up, the LCD expects 8-bit transfers.  
 To switch to 4-bit mode, the MCU sends these **nibbles (D7..D4)** with EN pulses:
 
-| Time (min) | D7..D4 | Meaning |
+| Time | D7..D4 | Meaning |
 |:--|:--|:--|
 | >15 ms | 0x3 | Wake-up #1 |
 | >4.1 ms | 0x3 | Wake-up #2 |
