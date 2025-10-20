@@ -101,21 +101,6 @@ This includes annotated documentation for:
 - `main.c` — demonstration entry point  
 
 ---
-
-## Troubleshooting (Windows · Linux · macOS)
-
-| Symptom | Cause | Fix |
-|:--|:--|:--|
-| PA15 won’t toggle | Debug/JTAG on PA15 | Disable the conflicting function or remap D7 in `lcd_ll.h` |
-| **Windows:** ST-LINK not detected | Missing ST-LINK driver | Install STSW-LINK009 and reconnect |
-| **Linux:** Permission error with ST-LINK | Missing udev rule | Create `/etc/udev/rules.d/49-stlinkv2.rules` with the vendor/product IDs, then run `sudo udevadm control --reload-rules && sudo udevadm trigger` |
-| Toolchain not found | PATH not updated in VS Code | Restart VS Code; ensure `arm-none-eabi-gcc` is in PATH (`arm-none-eabi-gcc --version`) |
-| OpenOCD cannot halt target | Wrong board or reset sequence | Try `openocd -f interface/stlink.cfg -f target/stm32f0x.cfg` and verify connections |
-| Garbage text shown on the LCD briefly after reset | LCD retained RAM across debug sessions | Our init sequence clears it; brief artefacts may show before `main()` runs |
-| Display is blank | VO contrast not set; RW floating | Adjust VO; tie RW to GND |
-
----
-
 ## Timing Model Summary
 
 The driver uses the **SysTick** free-running downcounter to generate microsecond delays.  
