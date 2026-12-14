@@ -60,8 +60,10 @@
 int main(void)
 {
     //-------------------------------------------------------------------------
-    // System clock configuration: target 48 MHz from HSI via PLL.
-    // This ensures the lcd_ll SysTick-based delays are correctly calibrated.
+    // System clock configuration: always the first line of main.
+    // 8 MHz from the HSI by default (SYSCLK_USE_PLL 0 in clock_config.c), set
+    // from a known state even if a debugger restarts without a reset.
+    // It also sets SystemCoreClock, so the lcd_ll delays are calibrated.
     //-------------------------------------------------------------------------
     SystemClock_Config();
 
@@ -96,4 +98,4 @@ int main(void)
 
 
 
-//--------------------------------- End of file ------------------------------//
+//--------------------------------- End of file ------------------------------//
