@@ -149,7 +149,11 @@ static void lcd_write_byte(uint8_t value, uint8_t rs)
  *  (1) Clocks for ports A, B and C (RCC->AHBENR).
  *  (2) The six pins as outputs, all low.
  *  (3) SysTick timebase from SystemCoreClock.
- *  (4) Wait 40 ms for the LCD's own supply to settle (datasheet: >15 ms).
+ *  (4) Wait LCD_POWER_UP_MS (1 s). The datasheet needs only 40 ms, but on
+ *      the UCT board the ST-LINK connects to the chip shortly after USB is
+ *      plugged in and disturbs a start-up sequence sent any earlier: the LCD
+ *      then shows rubbish until reset. Black blocks on line 1 during this
+ *      wait are normal: that is the LCD before it has been initialised.
  *  (5) The LCD may start in 8-bit mode or be half-way through a byte (after
  *      a debugger reset), so send 0x3 three times to force 8-bit mode, then
  *      0x2 to switch to 4-bit mode. From here every byte is two nibbles.
@@ -177,8 +181,11 @@ void lcd_ll_init(void)
     // (3) Delays follow the core clock
     lcd_ll_timebase_init();
 
-    // (4) Power-on wait
-    lcd_delay_us(40000U);
+    // (4) Start-up wait (see LCD_POWER_UP_MS in lcd_ll.h)
+    for (uint32_t ms = 0U; ms < LCD_POWER_UP_MS; ms++)
+    {
+        lcd_delay_us(1000U);
+    }
 
     // (5) Force a known state, then 4-bit mode (RS = 0: these are commands)
     lcd_write_nibble(0x03U);  lcd_delay_us(5000U);

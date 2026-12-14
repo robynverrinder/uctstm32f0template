@@ -75,6 +75,20 @@ extern "C" {
   #define LCD_D7_PIN    15U
 #endif
 
+//------------------------------ Start-up wait -------------------------------//
+/**
+ * @brief Time lcd_ll_init() waits before talking to the LCD, in ms.
+ * @details The HD44780 datasheet asks for 40 ms after power-up, but that is
+ *          not enough on the UCT board when it is plugged into USB: the
+ *          ST-LINK connects to the chip during the first few hundred ms,
+ *          and an LCD start-up sequence that it interrupts leaves the
+ *          display showing rubbish until the reset button is pressed.
+ *          1 s was tested on the board and works reliably.
+ */
+#ifndef LCD_POWER_UP_MS
+  #define LCD_POWER_UP_MS   1000U
+#endif
+
 //------------------------------ Commands ------------------------------------//
 #define LCD_CMD_CLEAR_DISPLAY      0x01U   /**< Clear, cursor home (slow, >1.52 ms) */
 #define LCD_CMD_RETURN_HOME        0x02U   /**< Cursor home (slow, >1.52 ms) */
