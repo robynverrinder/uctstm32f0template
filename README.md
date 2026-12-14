@@ -52,19 +52,19 @@ Expected LCD output:
 ## Building and Flashing in VS Code  
 *(Windows · Linux · macOS)*  
 
-This project targets **VS Code** with the **STM32CubeIDE Extension** and **CMake**.  
-It compiles using the **GNU Arm Embedded Toolchain** (`arm-none-eabi-gcc`).
+This project targets **VS Code** with ST's **STM32Cube for Visual Studio Code** extension and **CMake**.  
+It compiles with the GNU Arm toolchain (`arm-none-eabi-gcc`) that ships with **STM32CubeCLT**, the same tools as the lab PCs.
 
 ### Prerequisites
-| Tool | Windows | Linux | macOS |
-|:--|:--|:--|:--|
-| **VS Code + STM32CubeIDE Extension** | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stmicroelectronics.stm32-vscode-extension) | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stmicroelectronics.stm32-vscode-extension) | [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=stmicroelectronics.stm32-vscode-extension) |
-| **GNU Arm Toolchain** | [Arm Developer Downloads](https://developer.arm.com/downloads/-/arm-gnu-toolchain-downloads) | Available via `apt` or `dnf` | [`brew install arm-none-eabi-gcc`](https://formulae.brew.sh/formula/arm-none-eabi-gcc) |
-| **OpenOCD / ST-Link Utility** | [STSW-LINK009 (ST-LINK Drivers)](https://www.st.com/en/development-tools/stsw-link009.html) / [STSW-LINK007 (ST-LINK Utility GUI)](https://www.st.com/en/development-tools/stsw-link007.html) | Install via `apt install openocd` or `dnf install openocd` / [`stlink-tools`](https://github.com/stlink-org/stlink) | [`brew install openocd`](https://formulae.brew.sh/formula/open-ocd) / [`brew install stlink`](https://formulae.brew.sh/formula/stlink) |
-| **Git** | [git-scm.com](https://git-scm.com/download/win) | Usually preinstalled or via `apt install git` | [`brew install git`](https://formulae.brew.sh/formula/git) |
-| **Doxygen** | [Doxygen Downloads](https://www.doxygen.nl/download.html) | Install via `apt install doxygen` or `dnf install doxygen` | [`brew install doxygen`](https://formulae.brew.sh/formula/doxygen) |
+| Tool | Where to get it |
+|:--|:--|
+| **VS Code** | [code.visualstudio.com](https://code.visualstudio.com) |
+| **STM32Cube for VS Code** extension | VS Code Extensions view (publisher: STMicroelectronics) |
+| **STM32CubeCLT** (GCC, GDB, CMake, Ninja, ST-LINK GDB server) | [st.com/stm32cubeclt](https://www.st.com/en/development-tools/stm32cubeclt.html) |
+| **Git** | [git-scm.com](https://git-scm.com) |
+| **Doxygen** (optional, for the documentation) | [doxygen.nl](https://www.doxygen.nl/download.html) |
 
-> On Linux, ensure your user has access to the ST-LINK USB device (udev rules). See Troubleshooting below.
+> On Linux, your user needs access to the ST-LINK USB device. STM32CubeCLT installs the udev rules.
 
 ---
 
@@ -72,7 +72,7 @@ It compiles using the **GNU Arm Embedded Toolchain** (`arm-none-eabi-gcc`).
 
 1. **Clone this repository:**
    ```bash
-   git clone https://github.com/<yourusername>/uctstm32f0template.git
+   git clone https://github.com/robynverrinder/uctstm32f0template.git
    cd uctstm32f0template
    ```
 

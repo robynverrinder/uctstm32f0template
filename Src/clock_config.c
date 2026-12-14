@@ -8,7 +8,7 @@
  *  - 48 MHz (HSI via PLL) — HSI/2 (4 MHz) × 12 = 48 MHz.
  *
  * Change the compile‑time selector @c SYSCLK_USE_PLL below to switch modes.
- * Both paths configure AHB/APB1 prescalers = /1, set SysTick to 1 ms, and call
+ * Both paths configure AHB/APB1 prescalers = /1 and call
  * @ref LL_SetSystemCoreClock so dependent code (e.g., lcd_ll delays) remains correct.
  *
  * @author   Robyn Verrinder
@@ -20,7 +20,7 @@
 #include "stm32f0xx.h"             // Core device + register definitions
 #include "stm32f0xx_ll_system.h"   // LL_FLASH_* inline helpers (F0 family)
 #include "stm32f0xx_ll_rcc.h"      // RCC configuration helpers
-#include "stm32f0xx_ll_utils.h"    // LL_Init1msTick, LL_SetSystemCoreClock
+#include "stm32f0xx_ll_utils.h"    // LL_SetSystemCoreClock
 #include "clock_config.h"          // public prototype
 
 //-------------------------- Mode selection macros ---------------------------//
@@ -33,7 +33,7 @@
 #define SYSCLK_USE_PLL   0
 
 /**
- * @brief Target system clock in Hz (used for SysTick calibration/update).
+ * @brief Target system clock in Hz (stored in SystemCoreClock).
  */
 #if SYSCLK_USE_PLL
   #define SYSCLK_FREQ_HZ   48000000UL
@@ -55,8 +55,8 @@
  *  (2) Run from the HSI, turn the PLL off and set the AHB/APB1 prescalers to /1.
  *  (3) 48 MHz only: one flash wait state, then HSI/2 (4 MHz) x 12 on the PLL,
  *      and switch to it. 8 MHz: zero wait states (safe now we run at 8 MHz).
- *  (4) Set up a 1 ms SysTick and update @ref SystemCoreClock, which the LCD
- *      driver reads for its delays.
+ *  (4) Update @ref SystemCoreClock, which the LCD driver reads for its
+ *      delays. SysTick is left alone: lcd_ll_init() sets it up.
  */
 void SystemClock_Config(void)
 {
@@ -91,8 +91,7 @@ void SystemClock_Config(void)
     while (LL_FLASH_GetLatency() != LL_FLASH_LATENCY_0) {}
 #endif
 
-    // (4) 1 ms tick + SystemCoreClock update
-    LL_Init1msTick(SYSCLK_FREQ_HZ);
+    // (4) SystemCoreClock update (the LCD delays depend on it)
     LL_SetSystemCoreClock(SYSCLK_FREQ_HZ);
 }
 

@@ -9,7 +9,7 @@
  *  - 48 MHz (HSI via PLL)       — higher performance for timing‑sensitive work.
  *
  * The selection is made inside @ref clock_config.c via the @c SYSCLK_USE_PLL macro.
- * The function also configures a **1 ms SysTick** and updates @ref SystemCoreClock
+ * The function also updates @ref SystemCoreClock
  * so any timing code (e.g., in lcd_ll) remains correct without further changes.
  *
  * @note We keep this API tiny on purpose. All register/LL details live in the .c file.
@@ -37,7 +37,7 @@ extern "C" {
  * @details
  * See @c SYSCLK_USE_PLL in @ref clock_config.c to switch modes. The function
  * sets Flash latency appropriately, selects the clock source, configures AHB/APB1
- * prescalers to /1, sets SysTick to 1 ms, and updates @ref SystemCoreClock.
+ * prescalers to /1, and updates @ref SystemCoreClock.
  */
 void SystemClock_Config(void);
 

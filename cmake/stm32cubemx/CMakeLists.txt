@@ -31,8 +31,6 @@ target_include_directories(stm32cubemx INTERFACE
 
 target_sources(stm32cubemx INTERFACE
     ../../Src/main.c
-    ../../Src/clock_config.c
-    ../../Src/lcd_ll.c		
     ../../Src/stm32f0xx_it.c
     ../../Drivers/STM32F0xx_HAL_Driver/Src/stm32f0xx_ll_pwr.c
     ../../Drivers/STM32F0xx_HAL_Driver/Src/stm32f0xx_ll_exti.c
