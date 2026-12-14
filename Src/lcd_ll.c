@@ -1,343 +1,260 @@
 /**
  * @file    lcd_ll.c
- * @brief   Implementation for HD44780‑compatible LCD driver using STM32 LL (4‑bit).
+ * @brief   HD44780-compatible LCD driver (4-bit), register level.
  *
  * @details
- * Minimal, readable 4‑bit interface. Focuses on clarity over micro‑optimisation.
- * The timing base uses SysTick as a free‑running downcounter to provide µs delays
- * that automatically adapt to the current @ref SystemCoreClock.
+ * How the LCD is driven:
+ *  - Each byte goes as two 4-bit nibbles on D7..D4, high nibble first.
+ *  - RS says what the byte is: 0 = command (clear, move cursor ...),
+ *    1 = data (a character code).
+ *  - The LCD reads D7..D4 and RS on the falling edge of EN, so the driver
+ *    sets the data lines, raises EN, waits, then lowers it.
+ *  - The R/W line is tied to GND on the board (write only), so the driver
+ *    cannot read the busy flag and waits a fixed time after each byte instead.
+ *
+ * Pins are driven through BSRR, which sets or clears single pins in one write.
+ * A read-modify-write of ODR could be interrupted by an interrupt handler
+ * that changes another pin of the same port, and one of the two changes
+ * would then be lost. BSRR cannot lose either: bits 15..0 set pins, bits
+ * 31..16 clear them, and pins whose bits are 0 are left alone.
  *
  * @author  Robyn Verrinder
- * @date    October 2025
- * @version 1.0
+ * @date    December 2026
+ * @version 2.0
  */
 
 //------------------------------ Includes ------------------------------------//
-#include "stm32f0xx.h"           // SysTick, SystemCoreClock
-#include "stm32f0xx_ll_bus.h"    // GPIO clocks
-#include "stm32f0xx_ll_gpio.h"   // GPIO control
+#include <stddef.h>         // NULL
+#include "stm32f0xx.h"
 #include "lcd_ll.h"
 
-//------------------------------ Timebase (SysTick) --------------------------//
+//------------------------------ Pin helpers ---------------------------------//
 /**
- * @brief Number of core cycles per microsecond.
- * @details
- * Computed at runtime from @ref SystemCoreClock inside @ref lcd_ll_timebase_init.
- * For example, at 8 MHz this is 8; at 48 MHz this is 48.
+ * @brief Drive one pin high or low through BSRR.
+ * @param port  GPIOA, GPIOB or GPIOC
+ * @param pin   Pin number 0 to 15
+ * @param level 0 = low, anything else = high
  */
-static uint32_t s_cycles_per_us = 0u;
-
-//----------------------------------------------------------------------------//
-/**
- * @brief Initialise SysTick as a free‑running downcounter using AHB (HCLK).
- *
- * @details
- * - No interrupt is enabled; only the VAL register is read for elapsed time.
- * - LOAD is set to its 24‑bit maximum, so the counter wraps roughly every
- *   (2^24 / HCLK) seconds.
- * - The cycles‑per‑microsecond scale factor is derived from @ref SystemCoreClock,
- *   which makes delays accurate at 8 MHz, 48 MHz, or any supported clock rate.
- *
- * @pre SystemCoreClock must reflect the current core clock. If you change the
- *      clock at runtime (e.g., enable PLL), call this function again.
- *
- * @post SysTick counts down continuously with CLKSOURCE = AHB; no IRQs enabled.
- *
- * @note This function does not affect HAL/RTOS ticks because the SysTick IRQ
- *       remains disabled.
- */
-void lcd_ll_timebase_init(void)
+static void lcd_pin_write(GPIO_TypeDef *port, uint32_t pin, uint32_t level)
 {
-    SysTick->CTRL = 0;           // disable SysTick
-    SysTick->LOAD = 0xFFFFFFu;   // 24‑bit max
-    SysTick->VAL  = 0u;          // any write clears current counter
-    SysTick->CTRL = (SysTick_CTRL_CLKSOURCE_Msk|SysTick_CTRL_ENABLE_Msk); 	// AHB, no IRQ
-
-    s_cycles_per_us = (uint32_t)(SystemCoreClock / 1000000u);
-    if (s_cycles_per_us == 0u) { s_cycles_per_us = 1u; } 					// safety
-}
-
-//----------------------------------------------------------------------------//
-/**
- * @brief Busy‑wait delay using the SysTick free‑running counter (microseconds).
- *
- * @param us Number of microseconds to delay (blocking).
- *
- * @details
- * The function computes the total number of core cycles required, then polls
- * the SysTick VAL register to accumulate elapsed cycles. It handles the
- * 24‑bit counter wrap using standard downcounter arithmetic:
- *
- * @code
- * elapsed = (start >= now) ? (start - now) : (start + reload - now);
- * @endcode
- *
- * where @c reload = LOAD + 1.
- *
- * @warning This is a blocking delay. For long delays, consider a timer or RTOS.
- */
-static void lcd_delay_us(uint32_t us)
-{
-    uint64_t ticks_remaining = (uint64_t)us * (uint64_t)s_cycles_per_us;
-    if (ticks_remaining == 0u) { return; }
-
-    uint32_t start = SysTick->VAL; // Downcounter current value
-    const uint32_t reload = SysTick->LOAD + 1u;
-
-    while (ticks_remaining > 0u)
+    if (level != 0U)
     {
-        uint32_t now = SysTick->VAL;
-
-        // If no wrap: elapsed = start - now.
-        // If wrap happened: elapsed = start + reload - now.
-        uint32_t elapsed_cycles = (start >= now) ? (start - now)
-                                                 : (start + reload - now);
-
-        if (elapsed_cycles > 0u)
-        {
-            if (elapsed_cycles >= ticks_remaining)
-            {
-                // Enough time has passed for the requested delay.
-                break;
-            }
-            ticks_remaining -= elapsed_cycles;
-            start = now;
-        }
-    }
-}
-
-//------------------------------ Local helpers -------------------------------//
-//----------------------------------------------------------------------------//
-/**
- * @brief Pulse the EN pin to latch the current D4..D7 nibble into the LCD.
- *
- * @details
- * The method sets EN high, waits for the minimum high time, sets EN low, and
- * waits for command settle time before returning.
- *
- * @note HD44780 timing requires EN high time ≥ 450 ns.
- */
-static void lcd_pulse_enable(void)
-{
-    LL_GPIO_SetOutputPin(LCD_EN_PORT, LCD_EN_PIN);
-    lcd_delay_us(1);   // EN high time ≥ 450 ns
-    LL_GPIO_ResetOutputPin(LCD_EN_PORT, LCD_EN_PIN);
-    lcd_delay_us(50);  // Command settle time
-}
-
-//----------------------------------------------------------------------------//
-/**
- * @brief Write one 4‑bit nibble on D4..D7, MSB on D7 and LSB on D4.
- *
- * @param nibble Lower 4 bits of @p nibble are transmitted (bits 3..0).
- *
- * @details
- * The function writes the D4..D7 lines then pulses EN to store the nibble
- * inside the LCD’s input latch.
- */
-static void lcd_write_nibble(uint8_t nibble)
-{
-    (nibble & 0x01u) ? LL_GPIO_SetOutputPin(LCD_D4_PORT, LCD_D4_PIN)
-                     : LL_GPIO_ResetOutputPin(LCD_D4_PORT, LCD_D4_PIN);
-    (nibble & 0x02u) ? LL_GPIO_SetOutputPin(LCD_D5_PORT, LCD_D5_PIN)
-                     : LL_GPIO_ResetOutputPin(LCD_D5_PORT, LCD_D5_PIN);
-    (nibble & 0x04u) ? LL_GPIO_SetOutputPin(LCD_D6_PORT, LCD_D6_PIN)
-                     : LL_GPIO_ResetOutputPin(LCD_D6_PORT, LCD_D6_PIN);
-    (nibble & 0x08u) ? LL_GPIO_SetOutputPin(LCD_D7_PORT, LCD_D7_PIN)
-                     : LL_GPIO_ResetOutputPin(LCD_D7_PORT, LCD_D7_PIN);
-
-    lcd_pulse_enable();
-}
-
-//----------------------------------------------------------------------------//
-/**
- * @brief Send a full 8‑bit value to the LCD by splitting into two 4‑bit writes.
- *
- * @param value  8‑bit data/command value to transmit.
- * @param rs     Register Select: 0 = command, 1 = data (character).
- *
- * @details
- * The function sets the RS line appropriately, then writes the upper nibble
- * followed by the lower nibble, pulsing EN after each nibble.
- */
-static void lcd_write_byte(uint8_t value, uint8_t rs)
-{
-    if (rs) { LL_GPIO_SetOutputPin(LCD_RS_PORT, LCD_RS_PIN); }
-    else    { LL_GPIO_ResetOutputPin(LCD_RS_PORT, LCD_RS_PIN); }
-
-    lcd_write_nibble((uint8_t)((value >> 4) & 0x0Fu)); // upper nibble
-    lcd_write_nibble((uint8_t)(value & 0x0Fu));        // lower nibble
-}
-
-//------------------------------ Public API ----------------------------------//
-//----------------------------------------------------------------------------//
-/**
- * @brief Initialise GPIO pins, SysTick timebase, and the LCD controller.
- *
- * @details
- * - Enables GPIO A/B/C clocks per default pin map.
- * - Configures LCD pins as push‑pull outputs (no pull).
- * - Initialises the SysTick‑based microsecond timebase.
- * - Executes the standard HD44780 4‑bit power‑on sequence (0x3 ×3, then 0x2).
- * - Applies function set (4‑bit, 2‑line, 5x8), clears the display, sets entry mode,
- *   and finally enables the display (no cursor, no blink).
- *
- * @note If you change the MCU clock at runtime, call @ref lcd_ll_timebase_init
- *       again so that delays stay accurate.
- */
-void lcd_ll_init(void)
-{
-    LL_AHB1_GRP1_EnableClock(LL_AHB1_GRP1_PERIPH_GPIOA);
-    LL_AHB1_GRP1_EnableClock(LL_AHB1_GRP1_PERIPH_GPIOB);
-    LL_AHB1_GRP1_EnableClock(LL_AHB1_GRP1_PERIPH_GPIOC);
-
-    LL_GPIO_InitTypeDef cfg = {0};
-    cfg.Mode = LL_GPIO_MODE_OUTPUT;
-    cfg.Speed = LL_GPIO_SPEED_FREQ_LOW;
-    cfg.OutputType = LL_GPIO_OUTPUT_PUSHPULL;
-    cfg.Pull = LL_GPIO_PULL_NO;
-
-    cfg.Pin = LCD_RS_PIN; LL_GPIO_Init(LCD_RS_PORT, &cfg);
-    cfg.Pin = LCD_EN_PIN; LL_GPIO_Init(LCD_EN_PORT, &cfg);
-    cfg.Pin = LCD_D4_PIN; LL_GPIO_Init(LCD_D4_PORT, &cfg);
-    cfg.Pin = LCD_D5_PIN; LL_GPIO_Init(LCD_D5_PORT, &cfg);
-    cfg.Pin = LCD_D6_PIN; LL_GPIO_Init(LCD_D6_PORT, &cfg);
-    cfg.Pin = LCD_D7_PIN; LL_GPIO_Init(LCD_D7_PORT, &cfg);
-
-    LL_GPIO_ResetOutputPin(LCD_RS_PORT, LCD_RS_PIN);
-    LL_GPIO_ResetOutputPin(LCD_EN_PORT, LCD_EN_PIN);
-    LL_GPIO_ResetOutputPin(LCD_D4_PORT, LCD_D4_PIN);
-    LL_GPIO_ResetOutputPin(LCD_D5_PORT, LCD_D5_PIN);
-    LL_GPIO_ResetOutputPin(LCD_D6_PORT, LCD_D6_PIN);
-    LL_GPIO_ResetOutputPin(LCD_D7_PORT, LCD_D7_PIN);
-
-    lcd_ll_timebase_init();
-
-    // Power‑on delay: datasheet >15 ms; many real modules prefer ~40 ms.
-    lcd_delay_us(40000);
-
-    // 4‑bit initialisation sequence (send 0x3 three times, then 0x2)
-    lcd_write_nibble(0x03u); lcd_delay_us(5000);
-    lcd_write_nibble(0x03u); lcd_delay_us(150);
-    lcd_write_nibble(0x03u); lcd_delay_us(150);
-    lcd_write_nibble(0x02u); // enter 4‑bit mode
-
-    // Function set: 4‑bit, 2 lines, 5x8 dots
-    lcd_ll_command(LCD_CMD_FUNCTION_SET | LCD_4BIT | LCD_2LINE | LCD_5x8DOTS);
-    // Display off
-    lcd_ll_command(LCD_CMD_DISPLAY_CONTROL);
-    // Clear display
-    lcd_ll_command(LCD_CMD_CLEAR_DISPLAY);
-    lcd_delay_us(2000); // Clear needs >1.52 ms
-    // Entry mode: increment, no shift
-    lcd_ll_command(LCD_CMD_ENTRY_MODE_SET | LCD_ENTRY_INCREMENT);
-    // Display on (no cursor, no blink by default)
-    lcd_ll_command(LCD_CMD_DISPLAY_CONTROL | LCD_DISPLAY_ON);
-}
-
-//----------------------------------------------------------------------------//
-/**
- * @brief Send a raw command byte to the LCD.
- *
- * @param cmd Command byte (see @ref LCD_CMD_*).
- *
- * @details
- * For timing compliance, the function inserts the longer delay required after
- * @ref LCD_CMD_CLEAR_DISPLAY and @ref LCD_CMD_RETURN_HOME; otherwise a short
- * settle delay is used.
- */
-void lcd_ll_command(uint8_t cmd)
-{
-    lcd_write_byte(cmd, 0u);
-    if (cmd == LCD_CMD_CLEAR_DISPLAY || cmd == LCD_CMD_RETURN_HOME)
-    {
-        lcd_delay_us(2000); // slow ops >1.52 ms
+        port->BSRR = (1UL << pin);           // bits 15..0: set
     }
     else
     {
-        lcd_delay_us(50);   // short settle
+        port->BSRR = (1UL << (pin + 16U));   // bits 31..16: reset
     }
 }
 
-//----------------------------------------------------------------------------//
 /**
- * @brief Write a single ASCII character at the current cursor position.
- * @param ch Character to write.
+ * @brief Make one pin a push-pull output, low speed, no pull-up or pull-down.
+ * @details Each pin has two MODER bits (01 = output) and two PUPDR bits
+ *          (00 = none) at 2 x pin, and one OTYPER bit (0 = push-pull).
+ *          Only this pin's bits change.
  */
+static void lcd_pin_output(GPIO_TypeDef *port, uint32_t pin)
+{
+    port->MODER   = (port->MODER   & ~(3UL << (2U * pin))) | (1UL << (2U * pin));
+    port->OTYPER &= ~(1UL << pin);
+    port->OSPEEDR &= ~(3UL << (2U * pin));
+    port->PUPDR  &= ~(3UL << (2U * pin));
+}
+
+//------------------------------ Timebase (SysTick) --------------------------//
+/** Core clock cycles per microsecond: 8 at 8 MHz, 48 at 48 MHz. */
+static uint32_t s_cycles_per_us = 1U;
+
+/**
+ * @brief SysTick as a free-running 24-bit down-counter on the core clock.
+ * @details No interrupt: lcd_delay_us() only reads VAL. The cycles per
+ *          microsecond come from SystemCoreClock, which SystemClock_Config()
+ *          sets, so the delays are right at 8 MHz or 48 MHz.
+ */
+void lcd_ll_timebase_init(void)
+{
+    SysTick->CTRL = 0U;                       // stop SysTick while changing it
+    SysTick->LOAD = 0x00FFFFFFU;              // largest 24-bit reload
+    SysTick->VAL  = 0U;                       // any write clears the counter
+    SysTick->CTRL = SysTick_CTRL_CLKSOURCE_Msk | SysTick_CTRL_ENABLE_Msk;
+
+    s_cycles_per_us = SystemCoreClock / 1000000U;
+    if (s_cycles_per_us == 0U)
+    {
+        s_cycles_per_us = 1U;
+    }
+}
+
+/**
+ * @brief Wait at least @p us microseconds (blocking).
+ * @details Adds up the cycles SysTick has counted down since the last read,
+ *          allowing for the counter wrapping from 0 back to LOAD.
+ */
+static void lcd_delay_us(uint32_t us)
+{
+    uint32_t remaining = us * s_cycles_per_us;      // 40 ms at 48 MHz fits easily
+    uint32_t reload    = SysTick->LOAD + 1U;
+    uint32_t last      = SysTick->VAL;
+
+    while (remaining > 0U)
+    {
+        uint32_t now     = SysTick->VAL;
+        uint32_t elapsed = (last >= now) ? (last - now) : (last + reload - now);
+
+        if (elapsed >= remaining)
+        {
+            break;
+        }
+        remaining -= elapsed;
+        last = now;
+    }
+}
+
+//------------------------------ Byte transfer -------------------------------//
+/**
+ * @brief Put a nibble on D7..D4 and latch it with a pulse on EN.
+ * @param nibble Bits 3..0 go to D7..D4.
+ * @details EN must be high for at least 450 ns; 1 us is used. Most commands
+ *          take 37 us to run, so the driver then waits 50 us.
+ */
+static void lcd_write_nibble(uint8_t nibble)
+{
+    lcd_pin_write(LCD_D4_PORT, LCD_D4_PIN, nibble & 0x01U);
+    lcd_pin_write(LCD_D5_PORT, LCD_D5_PIN, nibble & 0x02U);
+    lcd_pin_write(LCD_D6_PORT, LCD_D6_PIN, nibble & 0x04U);
+    lcd_pin_write(LCD_D7_PORT, LCD_D7_PIN, nibble & 0x08U);
+
+    lcd_pin_write(LCD_EN_PORT, LCD_EN_PIN, 1U);
+    lcd_delay_us(1U);                               // EN high >= 450 ns
+    lcd_pin_write(LCD_EN_PORT, LCD_EN_PIN, 0U);     // falling edge latches
+    lcd_delay_us(50U);                              // command runs (37 us)
+}
+
+/**
+ * @brief Send a byte as two nibbles, high nibble first.
+ * @param value The byte.
+ * @param rs    0 = command, 1 = character data.
+ */
+static void lcd_write_byte(uint8_t value, uint8_t rs)
+{
+    lcd_pin_write(LCD_RS_PORT, LCD_RS_PIN, rs);
+    lcd_write_nibble((uint8_t)(value >> 4));        // high nibble
+    lcd_write_nibble((uint8_t)(value & 0x0FU));     // low nibble
+}
+
+//------------------------------ Public API ----------------------------------//
+/**
+ * @brief Pins, timebase and the HD44780 power-on sequence.
+ * @details
+ *  (1) Clocks for ports A, B and C (RCC->AHBENR).
+ *  (2) The six pins as outputs, all low.
+ *  (3) SysTick timebase from SystemCoreClock.
+ *  (4) Wait 40 ms for the LCD's own supply to settle (datasheet: >15 ms).
+ *  (5) The LCD may start in 8-bit mode or be half-way through a byte (after
+ *      a debugger reset), so send 0x3 three times to force 8-bit mode, then
+ *      0x2 to switch to 4-bit mode. From here every byte is two nibbles.
+ *  (6) Function set, display off, clear, entry mode, display on.
+ */
+void lcd_ll_init(void)
+{
+    // (1) GPIO clocks: IOPAEN, IOPBEN, IOPCEN
+    RCC->AHBENR |= RCC_AHBENR_GPIOAEN | RCC_AHBENR_GPIOBEN | RCC_AHBENR_GPIOCEN;
+
+    // (2) Outputs, driven low first so EN never pulses by accident
+    lcd_pin_write(LCD_RS_PORT, LCD_RS_PIN, 0U);
+    lcd_pin_write(LCD_EN_PORT, LCD_EN_PIN, 0U);
+    lcd_pin_write(LCD_D4_PORT, LCD_D4_PIN, 0U);
+    lcd_pin_write(LCD_D5_PORT, LCD_D5_PIN, 0U);
+    lcd_pin_write(LCD_D6_PORT, LCD_D6_PIN, 0U);
+    lcd_pin_write(LCD_D7_PORT, LCD_D7_PIN, 0U);
+    lcd_pin_output(LCD_RS_PORT, LCD_RS_PIN);
+    lcd_pin_output(LCD_EN_PORT, LCD_EN_PIN);
+    lcd_pin_output(LCD_D4_PORT, LCD_D4_PIN);
+    lcd_pin_output(LCD_D5_PORT, LCD_D5_PIN);
+    lcd_pin_output(LCD_D6_PORT, LCD_D6_PIN);
+    lcd_pin_output(LCD_D7_PORT, LCD_D7_PIN);
+
+    // (3) Delays follow the core clock
+    lcd_ll_timebase_init();
+
+    // (4) Power-on wait
+    lcd_delay_us(40000U);
+
+    // (5) Force a known state, then 4-bit mode (RS = 0: these are commands)
+    lcd_write_nibble(0x03U);  lcd_delay_us(5000U);
+    lcd_write_nibble(0x03U);  lcd_delay_us(150U);
+    lcd_write_nibble(0x03U);  lcd_delay_us(150U);
+    lcd_write_nibble(0x02U);
+
+    // (6) 4-bit, 2 lines, 5x8 dots; display off; clear; cursor moves right;
+    //     display on with no cursor and no blink
+    lcd_ll_command(LCD_CMD_FUNCTION_SET | LCD_4BIT | LCD_2LINE | LCD_5x8DOTS);
+    lcd_ll_command(LCD_CMD_DISPLAY_CONTROL);
+    lcd_ll_command(LCD_CMD_CLEAR_DISPLAY);
+    lcd_ll_command(LCD_CMD_ENTRY_MODE_SET | LCD_ENTRY_INCREMENT);
+    lcd_ll_command(LCD_CMD_DISPLAY_CONTROL | LCD_DISPLAY_ON);
+}
+
+/**
+ * @brief Send a command; clear and home need 1.52 ms, the rest 37 us.
+ */
+void lcd_ll_command(uint8_t cmd)
+{
+    lcd_write_byte(cmd, 0U);
+    if ((cmd == LCD_CMD_CLEAR_DISPLAY) || (cmd == LCD_CMD_RETURN_HOME))
+    {
+        lcd_delay_us(2000U);
+    }
+}
+
 void lcd_ll_write_char(char ch)
 {
-    lcd_write_byte((uint8_t)ch, 1u);
+    lcd_write_byte((uint8_t)ch, 1U);
 }
 
-//----------------------------------------------------------------------------//
-/**
- * @brief Write a nul‑terminated C string to the LCD.
- * @param s Pointer to the string (may be NULL).
- * @note If @p s is NULL, the function returns immediately.
- */
 void lcd_ll_write_string(const char *s)
 {
-    if (!s) { return; }
-    while (*s) { lcd_ll_write_char(*s++); }
+    if (s == NULL)
+    {
+        return;
+    }
+    while (*s != '\0')
+    {
+        lcd_ll_write_char(*s);
+        s++;
+    }
 }
 
-//----------------------------------------------------------------------------//
 /**
- * @brief Set the cursor to (@p row, @p col).
- *
- * @param row Row index (0‑based). For 16x2 displays, valid rows are 0..1.
- * @param col Column index (0‑based). For 16x2 displays, valid columns are 0..15.
- *
- * @details
- * The HD44780 controller uses non‑linear DDRAM addressing for multi‑line displays.
- * This function maps @p row to the base address and adds @p col before issuing
- * @ref LCD_CMD_SET_DDRAM_ADDR.
- *
- * @note For 4‑line variants, rows 2 and 3 use addresses 0x14 and 0x54.
+ * @brief Line 0 starts at DDRAM address 0x00 and line 1 at 0x40, so the
+ *        command is 0x80 | (line start + column).
  */
 void lcd_ll_set_cursor(uint8_t row, uint8_t col)
 {
-    static const uint8_t row_addr[] = { 0x00u, 0x40u, 0x14u, 0x54u };
-    if (row > 3u) { row = 0u; }
-    lcd_ll_command((uint8_t)(LCD_CMD_SET_DDRAM_ADDR | (row_addr[row] + col)));
+    uint8_t address = (row == 0U) ? 0x00U : 0x40U;
+    lcd_ll_command((uint8_t)(LCD_CMD_SET_DDRAM_ADDR | (address + (col & 0x3FU))));
 }
 
-//----------------------------------------------------------------------------//
-/**
- * @brief Convenience helper: set the cursor then print a string.
- *
- * @param row Row index (0‑based).
- * @param col Column index (0‑based).
- * @param s   Nul‑terminated string to print.
- */
 void lcd_ll_print_at(uint8_t row, uint8_t col, const char *s)
 {
     lcd_ll_set_cursor(row, col);
     lcd_ll_write_string(s);
 }
 
-//----------------------------------------------------------------------------//
 /**
- * @brief Create a custom 5x8 character in CGRAM.
- *
- * @param index   CGRAM slot index 0..7.
- * @param pattern Pointer to 8 bytes; only the 5 LSBs of each byte are used.
- *
- * @details
- * Each byte of @p pattern corresponds to one row of the 5x8 glyph, where bit0
- * is the left‑most pixel and bit4 is the right‑most pixel.
- *
- * @note After creating a character in slot @p index, write it by sending the
- *       character code @c index (0..7) via @ref lcd_ll_write_char.
+ * @brief Each slot is 8 bytes of CGRAM, so slot n starts at address 8n.
+ *        After writing, the cursor is put back at line 1, column 0, because
+ *        the LCD is still addressing CGRAM.
  */
 void lcd_ll_create_char(uint8_t index, const uint8_t pattern[8])
 {
-    index &= 0x07u; // Only 0..7 valid
+    index &= 0x07U;
     lcd_ll_command((uint8_t)(LCD_CMD_SET_CGRAM_ADDR | (index << 3)));
-    for (uint8_t i = 0; i < 8u; ++i)
+    for (uint8_t i = 0U; i < 8U; i++)
     {
-        lcd_ll_write_char((char)pattern[i]);
+        lcd_write_byte((uint8_t)(pattern[i] & 0x1FU), 1U);
     }
+    lcd_ll_command(LCD_LINE_ONE);
 }
 
 //--------------------------------- End of file ------------------------------//

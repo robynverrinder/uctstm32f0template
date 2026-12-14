@@ -5,12 +5,12 @@
  * @details
  * Application layer for an introductory course on embedded systems.
  * In this file we keep things close to the metal using @ref stm32f0xx.h
- * register definitions. Reusable modules (`clock_config`, `lcd_ll`) stay
- * LL-based for readability and portability.
+ * register definitions. The LCD driver (`lcd_ll`) is register level too;
+ * `clock_config` uses ST's LL helpers for the clock tree.
  *
  * Boot sequence:
  *  (1) Configure the core clock (8 MHz HSI or 48 MHz via PLL) with @ref SystemClock_Config.
- *  (2) Initialise the LCD using the LL 4-bit driver in @ref lcd_ll.h / lcd_ll.c.
+ *  (2) Initialise the LCD using the 4-bit driver in @ref lcd_ll.h / lcd_ll.c.
  *  (3) Print two example lines to confirm everything is working.
  *
  * @note Default LCD pin mapping lives in @ref lcd_ll.h:
@@ -25,12 +25,12 @@
 //------------------------------ Includes ------------------------------------//
 #include "main.h"     	   // General project includes
 #include "clock_config.h"  // SystemClock_Config(): mode switch in clock_config.c
-#include "lcd_ll.h"        // HD44780 driver (LL-based, 4-bit)
+#include "lcd_ll.h"        // HD44780 driver (register level, 4-bit)
 
 //------------------------------ Macros --------------------------------------//
 // (Place all project-wide constant macros here; keep names UPPER_SNAKE_CASE)
 // Example: #define LED_PORT GPIOA
-// Example: #define LED_PIN  LL_GPIO_PIN_5
+// Example: #define LED_PIN  GPIO_ODR_0
 
 //------------------------------ Globals -------------------------------------//
 // (Place global variables here. Prefer 'static' for internal linkage.)
