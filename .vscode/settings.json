@@ -1,0 +1,9 @@
+{
+    // Course rule: up to chapter 13 of the notes Copilot may explain but not
+    // write code, so code suggestions as you type are off. Chat stays on.
+    // From chapter 14 you may switch these back on (and declare what it wrote).
+    "github.copilot.enable": {
+        "*": false
+    },
+    "github.copilot.nextEditSuggestions.enabled": false
+}
