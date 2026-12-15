@@ -83,10 +83,11 @@ extern "C" {
  *          ST-LINK connects to the chip during the first few hundred ms,
  *          and an LCD start-up sequence that it interrupts leaves the
  *          display showing rubbish until the reset button is pressed.
- *          1 s was tested on the board and works reliably.
+ *          200 ms failed and 1 s worked in board tests; 500 ms is the
+ *          compromise. If rubbish still appears on plug-in, raise it.
  */
 #ifndef LCD_POWER_UP_MS
-  #define LCD_POWER_UP_MS   1000U
+  #define LCD_POWER_UP_MS   500U
 #endif
 
 //------------------------------ Commands ------------------------------------//

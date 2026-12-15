@@ -149,7 +149,7 @@ static void lcd_write_byte(uint8_t value, uint8_t rs)
  *  (1) Clocks for ports A, B and C (RCC->AHBENR).
  *  (2) The six pins as outputs, all low.
  *  (3) SysTick timebase from SystemCoreClock.
- *  (4) Wait LCD_POWER_UP_MS (1 s). The datasheet needs only 40 ms, but on
+ *  (4) Wait LCD_POWER_UP_MS (500 ms). The datasheet needs only 40 ms, but on
  *      the UCT board the ST-LINK connects to the chip shortly after USB is
  *      plugged in and disturbs a start-up sequence sent any earlier: the LCD
  *      then shows rubbish until reset. Black blocks on line 1 during this
