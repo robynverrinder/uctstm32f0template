@@ -182,11 +182,11 @@ void lcd_ll_create_char(uint8_t index, const uint8_t pattern[8]);
 
 /**
  * @brief Clear the display and put the cursor at line 1, column 0 (slow).
+ * @details Also puts the LCD back in step first (about 6 ms in all), so a
+ *          display knocked a nibble out by a glitch mends itself at the next
+ *          clear. See lcd_ll.c.
  */
-static inline void lcd_ll_clear(void)
-{
-    lcd_ll_command(LCD_CMD_CLEAR_DISPLAY);
-}
+void lcd_ll_clear(void);
 
 /**
  * @brief Put the cursor at line 1, column 0 without clearing (slow).
