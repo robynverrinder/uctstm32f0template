@@ -28,9 +28,9 @@
  * @brief Build‑time selection: 1 = 48 MHz via PLL, 0 = 8 MHz HSI.
  * @details
  * Single macro so students can toggle performance without touching registers.
- * EEE2046F practicals 3 and 4 assume 8 MHz, so the default is 0.
+ * EEE2046F runs at 48 MHz from practical 3 on, so the default is 1.
  */
-#define SYSCLK_USE_PLL   0
+#define SYSCLK_USE_PLL   1
 
 /**
  * @brief Target system clock in Hz (stored in SystemCoreClock).

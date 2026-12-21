@@ -127,7 +127,7 @@ static void lcd_write_nibble(uint8_t nibble)
     lcd_pin_write(LCD_EN_PORT, LCD_EN_PIN, 1U);
     lcd_delay_us(1U);                               // EN high >= 450 ns
     lcd_pin_write(LCD_EN_PORT, LCD_EN_PIN, 0U);     // falling edge latches
-    lcd_delay_us(50U);                              // command runs (37 us)
+    lcd_delay_us(80U);                              // command runs (37 to 53 us)
 }
 
 /**
@@ -140,6 +140,26 @@ static void lcd_write_byte(uint8_t value, uint8_t rs)
     lcd_pin_write(LCD_RS_PORT, LCD_RS_PIN, rs);
     lcd_write_nibble((uint8_t)(value >> 4));        // high nibble
     lcd_write_nibble((uint8_t)(value & 0x0FU));     // low nibble
+}
+
+/**
+ * @brief Put the LCD back into 4-bit mode from any state, then set it to
+ *        2 lines and 5x8 dots.
+ * @details The LCD may be in 8-bit mode, or in 4-bit mode with half a byte
+ *          already taken in. Sending 0x3 three times leaves it in 8-bit mode
+ *          whichever state it was in; 0x2 then switches it to 4-bit mode with
+ *          the next nibble as the high half of a byte. The first 0x3 may
+ *          complete a stray byte (even "clear", 2.2 ms), so 5 ms follow it.
+ *          RS = 0: these are commands. Takes about 5.5 ms.
+ */
+static void lcd_resync(void)
+{
+    lcd_pin_write(LCD_RS_PORT, LCD_RS_PIN, 0U);
+    lcd_write_nibble(0x03U);  lcd_delay_us(5000U);
+    lcd_write_nibble(0x03U);  lcd_delay_us(150U);
+    lcd_write_nibble(0x03U);  lcd_delay_us(150U);
+    lcd_write_nibble(0x02U);
+    lcd_ll_command(LCD_CMD_FUNCTION_SET | LCD_4BIT | LCD_2LINE | LCD_5x8DOTS);
 }
 
 //------------------------------ Public API ----------------------------------//
@@ -187,15 +207,11 @@ void lcd_ll_init(void)
         lcd_delay_us(1000U);
     }
 
-    // (5) Force a known state, then 4-bit mode (RS = 0: these are commands)
-    lcd_write_nibble(0x03U);  lcd_delay_us(5000U);
-    lcd_write_nibble(0x03U);  lcd_delay_us(150U);
-    lcd_write_nibble(0x03U);  lcd_delay_us(150U);
-    lcd_write_nibble(0x02U);
+    // (5) Force a known state, then 4-bit mode, 2 lines, 5x8 dots
+    lcd_resync();
 
-    // (6) 4-bit, 2 lines, 5x8 dots; display off; clear; cursor moves right;
+    // (6) Display off; clear; cursor moves right;
     //     display on with no cursor and no blink
-    lcd_ll_command(LCD_CMD_FUNCTION_SET | LCD_4BIT | LCD_2LINE | LCD_5x8DOTS);
     lcd_ll_command(LCD_CMD_DISPLAY_CONTROL);
     lcd_ll_command(LCD_CMD_CLEAR_DISPLAY);
     lcd_ll_command(LCD_CMD_ENTRY_MODE_SET | LCD_ENTRY_INCREMENT);
@@ -203,14 +219,36 @@ void lcd_ll_init(void)
 }
 
 /**
- * @brief Send a command; clear and home need 1.52 ms, the rest 37 us.
+ * @brief Clear the display and put the cursor at line 1, column 0 (slow).
+ * @details
+ * Before clearing, the LCD is put back in step with lcd_resync(). The LCD
+ * takes each byte as two nibbles and cannot tell which nibble is which, so
+ * one stray or missed pulse on EN leaves it a nibble out: every character
+ * after that is the low half of one byte joined to the high half of the next
+ * ("EEE2" shows as "TTS#"). On the UCT board this happens when the ST-LINK
+ * starts up on USB about 1 s after plug-in, after lcd_ll_init() has run.
+ * Start each new screen with a clear, so resyncing here mends the
+ * display at the next screen change. It costs about 6 ms per clear.
+ */
+void lcd_ll_clear(void)
+{
+    lcd_resync();
+    lcd_ll_command(LCD_CMD_DISPLAY_CONTROL | LCD_DISPLAY_ON);
+    lcd_ll_command(LCD_CMD_ENTRY_MODE_SET | LCD_ENTRY_INCREMENT);
+    lcd_ll_command(LCD_CMD_CLEAR_DISPLAY);
+}
+
+/**
+ * @brief Send a command; clear and home need 1.52 ms on paper, but about
+ *        2.2 ms on a slow LCD (190 kHz oscillator), so 5 ms is used.
+ *        The rest take 37 us.
  */
 void lcd_ll_command(uint8_t cmd)
 {
     lcd_write_byte(cmd, 0U);
     if ((cmd == LCD_CMD_CLEAR_DISPLAY) || (cmd == LCD_CMD_RETURN_HOME))
     {
-        lcd_delay_us(2000U);
+        lcd_delay_us(5000U);
     }
 }
 
