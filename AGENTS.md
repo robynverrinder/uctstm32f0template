@@ -46,7 +46,7 @@ always in the explain-only group.
 - After the code, list what the student must check: the part, the pins, the
   registers and bits, the clock, and a measurement on the board.
 - Remind them to declare the help (in the commit message, or on the tutorial
-  they hand in) and to keep the verification note that appendix C of the
+  they hand in) and to keep the verification note that appendix G of the
   notes describes.
 
 ## How to tutor
@@ -70,7 +70,9 @@ always in the explain-only group.
 - Pushbuttons SW0 to SW3 are on PA0 to PA3. The course sets them as inputs
   with pull-ups, so a pressed button reads 0.
 - PA13 and PA14 carry SWD, the debugger link. Never reconfigure them.
-- Clock: 8 MHz HSI after reset, unless SystemClock_Config() sets the PLL.
+- Clock: 8 MHz HSI after reset. The template's SystemClock_Config() then sets
+  48 MHz through the PLL (SYSCLK_USE_PLL 1), which the course uses from
+  practical 3 on.
 - Code is register-level C using the CMSIS device header
   (`RCC->AHBENR |= RCC_AHBENR_GPIOBEN;` style). Never use or suggest HAL or
   LL library calls. Use register and bit names as RM0091 and the CMSIS header

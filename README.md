@@ -39,7 +39,7 @@ Default LCD pin mapping for the UCT STM32F0 Development board. If your wiring di
 
 1. Select your system clock (in `clock_config.h` or `clock_config.c`):  
 ```c
-#define SYSCLK_USE_PLL   0   // 0 = 8 MHz HSI (default, EEE2046F practicals), 1 = 48 MHz via PLL
+#define SYSCLK_USE_PLL   1   // 1 = 48 MHz via PLL (default, EEE2046F from practical 3 on), 0 = 8 MHz HSI
 ```
 
 2. Build and flash.  
